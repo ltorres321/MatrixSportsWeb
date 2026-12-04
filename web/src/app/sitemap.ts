@@ -15,6 +15,17 @@ const ROUTES = ["", "/home", "/home/nba", "/parlays", "/stories", "/about", "/si
 // produce, same reasoning as /stories's own ARCHIVE_LIMIT.
 const CONTENT_LIMIT = 500;
 
+// Rebuild the sitemap at most once a week (7 days) without a deploy, so
+// new games/stories reach it automatically. Next can't pin this to a
+// weekday; it counts from the first request after each deploy.
+export const revalidate = 604800;
+
+// During `next build` a DB hiccup must not fail the whole site build, so
+// we fall back to partial results. At runtime we throw instead: Next then
+// keeps serving the last good sitemap rather than caching a shrunken one
+// for a week.
+const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
 
@@ -39,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       getPublishedPerformanceReviews(CONTENT_LIMIT),
     ]);
   } catch (err) {
+    if (!isBuild) throw err;
     console.error("sitemap: DB unavailable at build time, falling back to static routes only", err);
   }
 
@@ -58,6 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(r.game_date),
     }));
   } catch (err) {
+    if (!isBuild) throw err;
     console.error("sitemap: NBA games unavailable at build time, skipping", err);
   }
 
